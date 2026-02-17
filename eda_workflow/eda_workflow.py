@@ -218,7 +218,7 @@ def make_eda_baseline_workflow(
             "current_step": "analyze_missingness",
             "results": results,
         }
-    
+
     def compute_aggregates_node(state: EDAState):
         """Compute group-by aggregates on key columns.
         
@@ -229,6 +229,60 @@ def make_eda_baseline_workflow(
         {"current_step": "compute_aggregates", "results": results}.
         """
         logger.info("Computing aggregates")
+        df = pd.DataFrame.from_dict(state.get("dataframe"))
+        results = state.get("results", {})
+
+        numeric_cols = df.select_dtypes(include=["number"]).columns.tolist()
+        categorical_cols = df.select_dtypes(include=["object", "category"]).columns.tolist()
+
+        numeric_aggregates = df[numeric_cols].agg(["mean", "median", "min", "max"]).to_dict()
+
+        categorical_aggregates = {}
+        for col in categorical_cols:
+            top_counts = df[col].value_counts().head(5)
+            categorical_aggregates[col] = {
+                "top_values": top_counts.to_dict(),
+                "unique_count": int(df[col].nunique()),
+            }
+
+        results["compute_aggregates"] = {
+            "numeric_aggregates": numeric_aggregates,
+            "categorical_aggregates": categorical_aggregates,
+        }
+
+        return {
+            "current_step": "compute_aggregates",
+            "results": results,
+        }
+
+
+    
+    # def compute_aggregates_node(state: EDAState):
+    #     """Compute group-by aggregates on key columns.
+        
+    #     TODO: Implement this analysis tool.
+        
+    #     See profile_dataset_node and analyze_missingness_node for reference.
+    #     Store your results in results["compute_aggregates"] and return
+    #     {"current_step": "compute_aggregates", "results": results}.
+    #     """
+    #     logger.info("Computing aggregates")
+    #     df = pd.DataFrame.from_dict(state.get("dataframe"))
+    #     results = state.get("results", {})
+    #     numeric_cols = df.select_dtypes(include=["number"]).columns.tolist()
+    #     categorical_cols = df.select_dtypes(include=["object", "category"]).columns.tolist()
+
+    #     aggregates = {
+    #         "numeric_aggregates": df[numeric_cols].agg(["mean", "median", "min", "max"]).to_dict(),
+    #         "categorical_aggregates": df[categorical_cols].agg(["mode", "value_counts"]).to_dict(),
+    #     }
+
+    #     results["compute_aggregates"] = aggregates
+
+    #     return {
+    #         "current_step": "compute_aggregates",
+    #         "results": results,
+    #     }
     
     def analyze_relationships_node(state: EDAState):
         """Analyze relationships between variables.
@@ -240,6 +294,20 @@ def make_eda_baseline_workflow(
         {"current_step": "analyze_relationships", "results": results}.
         """
         logger.info("Analyzing relationships")
+        df = pd.DataFrame.from_dict(state.get("dataframe"))
+        results = state.get("results", {})
+        numeric_cols = df.select_dtypes(include=["number"]).columns.tolist()
+        categorical_cols = df.select_dtypes(include=["object", "category"]).columns.tolist()
+
+        relationships = df[numeric_cols].corr().to_dict()
+
+
+        results["analyze_relationships"] = relationships
+
+        return {
+            "current_step": "analyze_relationships",
+            "results": results,
+        }
     
     def extract_observations_node(state: EDAState):
         """Extract observations from the latest analysis results using LLM."""
